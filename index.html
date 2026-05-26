@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Andina · Centro de Control de Gestión</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a; --surface: #131826; --surface-2: #1a2030; --border: #232a3d;
+    --text: #e2e8f0; --text-dim: #94a3b8; --muted: #64748b;
+    --primary: #14b8a6; --primary-dim: #0d9488; --primary-soft: rgba(20,184,166,0.12);
+    --coral: #f97316; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --info: #3b82f6;
+    --sidebar-w: 240px;
+  }
+  [data-theme="light"] { --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc; --border: #e2e8f0; --text: #0f172a; --text-dim: #475569; --muted: #64748b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: 'Inter', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.3s, color 0.3s; }
+
+  /* Topbar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 30; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--primary) 0%, #06b6d4 100%); display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 17px; box-shadow: 0 6px 18px rgba(20,184,166,0.3); }
+  .brand-text h1 { font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .brand-text p { font-size: 11px; color: var(--text-dim); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 500; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); }
+  .chip.live { color: var(--success); padding-left: 9px; }
+  .chip.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 0 var(--success); animation: pulse 1.6s infinite; }
+  .chip.author { background: linear-gradient(135deg, rgba(20,184,166,0.15), rgba(249,115,22,0.15)); border-color: rgba(20,184,166,0.3); color: var(--text); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); } 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+  .theme-toggle { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 9px; cursor: pointer; display: grid; place-items: center; transition: all 0.2s; }
+  .theme-toggle:hover { border-color: var(--primary); }
+
+  /* Filter bar (global, sticky bajo el topbar) */
+  .filterbar { display: flex; align-items: center; gap: 14px; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 63px; z-index: 25; flex-wrap: wrap; }
+  .filterbar .lbl { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+  .pill-toggle { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+  .pill-toggle button { background: transparent; border: none; color: var(--text-dim); padding: 6px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .pill-toggle button:hover { color: var(--text); }
+  .pill-toggle button.active { background: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(20,184,166,0.3); }
+  .filterbar .ctx { margin-left: auto; font-size: 11.5px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  /* Shell */
+  .shell { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: calc(100vh - 110px); }
+
+  /* Sidebar */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; position: sticky; top: 110px; height: calc(100vh - 110px); overflow-y: auto; display: flex; flex-direction: column; }
+  .nav-section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); padding: 8px 12px; margin-top: 6px; font-weight: 600; }
+  .nav-section-title:first-child { margin-top: 0; }
+  .nav-item { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 9px; color: var(--text-dim); cursor: pointer; font-size: 13.5px; font-weight: 500; margin-bottom: 2px; transition: all 0.15s; border: 1px solid transparent; text-align: left; background: transparent; width: 100%; font-family: inherit; }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active { background: var(--primary-soft); color: var(--primary); border-color: rgba(20,184,166,0.2); }
+  .nav-item .icon { width: 16px; height: 16px; stroke-width: 2; }
+  .nav-badge { margin-left: auto; background: var(--primary); color: #fff; font-size: 10px; padding: 1px 7px; border-radius: 999px; font-weight: 700; }
+  .sidebar-footer { margin-top: auto; padding: 14px 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .sidebar-footer strong { color: var(--text); font-weight: 600; display: block; margin-bottom: 4px; font-size: 12px; }
+
+  .content { padding: 24px 32px 60px; max-width: 1280px; }
+  .module { display: none; animation: fadeIn 0.3s ease-out; }
+  .module.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .module-head { margin-bottom: 18px; }
+  .module-head h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .module-head p { font-size: 13px; color: var(--text-dim); max-width: 740px; line-height: 1.5; }
+
+  .explainer { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border-left: 3px solid var(--primary); border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+  .explainer-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
+  .explainer-icon .icon { width: 18px; height: 18px; }
+  .explainer h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .explainer p { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+  .explainer .skill-tag { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 600; }
+
+  /* Mobile */
+  @media (max-width: 900px) {
+    .filterbar { padding: 10px 14px; top: 62px; }
+    .filterbar .ctx { display: none; }
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+    .sidebar nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+    .nav-section-title, .sidebar-footer { display: none; }
+    .nav-item { white-space: nowrap; padding: 8px 12px; font-size: 12.5px; margin-bottom: 0; }
+    .content { padding: 18px; }
+  }
+
+  /* KPI */
+  .kpi-grid { display: grid; gap: 14px; margin-bottom: 24px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; transition: all 0.2s; }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+  .kpi-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .kpi-label { font-size: 11px; font-weight: 500; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-btn { background: var(--surface-2); border: none; color: var(--muted); cursor: pointer; width: 20px; height: 20px; border-radius: 50%; font-size: 10px; font-weight: 700; display: grid; place-items: center; transition: all 0.2s; }
+  .info-btn:hover { background: var(--primary); color: #fff; }
+  .kpi-value { font-size: 24px; font-weight: 700; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+  .kpi-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; }
+  .delta { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .delta.up { background: rgba(16,185,129,0.15); color: #34d399; }
+  .delta.down { background: rgba(239,68,68,0.18); color: #fca5a5; }
+  .delta.flat { background: rgba(100,116,139,0.12); color: var(--muted); }
+  .kpi-sub { color: var(--muted); font-size: 10.5px; }
+
+  /* Cards */
+  .grid-2 { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px; }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .card-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .chart-wrap { position: relative; height: 280px; }
+
+  /* Filters secundarios (unidad en Ventas/Costos) */
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .filter-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  .filter-select { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-family: inherit; cursor: pointer; }
+  .filter-select:focus { outline: none; border-color: var(--primary); }
+
+  /* Resumen — secciones de detalle */
+  .resumen-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .resumen-detail { grid-template-columns: 1fr; } }
+  .detail-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .detail-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 12px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .detail-card h4 .icon { width: 14px; height: 14px; color: var(--primary); }
+  .driver-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 12.5px; }
+  .driver-row:last-child { border-bottom: none; }
+  .driver-row .name { display: flex; align-items: center; gap: 8px; }
+  .driver-row .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .driver-row .val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: 0.2px; }
+  .driver-row { font-size: 13px; padding: 10px 0; }
+  .driver-row .val.pos { color: #34d399; }
+  .driver-row .val.neg { color: #fca5a5; }
+  .narrative { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; border-left: 3px solid var(--coral); }
+  .narrative h4 { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .narrative ul { list-style: none; padding: 0; }
+  .narrative li { font-size: 13px; color: var(--text-dim); line-height: 1.7; padding-left: 18px; position: relative; margin-bottom: 6px; }
+  .narrative li::before { content: '→'; position: absolute; left: 0; color: var(--primary); font-weight: 700; }
+  .narrative li strong { color: var(--text); font-weight: 600; }
+
+  /* ETL */
+  .etl-layout { display: grid; grid-template-columns: 240px 1fr; gap: 14px; }
+  @media (max-width: 900px) { .etl-layout { grid-template-columns: 1fr; } }
+  .etl-steps { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .etl-steps h4 { font-size: 11px; margin-bottom: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .etl-step { padding: 9px 11px; border-radius: 8px; margin-bottom: 3px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; transition: all 0.15s; }
+  .etl-step:hover { background: var(--surface-2); }
+  .etl-step.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .etl-step .step-num { width: 20px; height: 20px; border-radius: 5px; background: var(--surface-2); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--text-dim); }
+  .etl-step.active .step-num { background: var(--primary); color: #fff; }
+  .etl-preview { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .etl-preview-head { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .etl-code { background: var(--surface-2); padding: 13px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-dim); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .etl-code .kw { color: #c084fc; } .etl-code .str { color: #86efac; } .etl-code .fn { color: var(--primary); }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.data-table th, table.data-table td { padding: 7px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  table.data-table th { background: var(--surface-2); font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-size: 10.5px; }
+  table.data-table td { font-variant-numeric: tabular-nums; }
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
+  .pill.ok { background: rgba(16,185,129,0.12); color: var(--success); }
+  .pill.warn { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .pill.err { background: rgba(239,68,68,0.12); color: var(--danger); }
+
+  /* Automations — más amigable */
+  .auto-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .auto-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; transition: all 0.2s; display: flex; flex-direction: column; }
+  .auto-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .auto-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 10px; }
+  .auto-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .auto-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+  .auto-icon { width: 36px; height: 36px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; flex-shrink: 0; }
+  .auto-icon .icon { width: 18px; height: 18px; color: var(--primary); }
+  .auto-benefit { margin-top: 10px; padding: 8px 11px; background: rgba(16,185,129,0.08); border-radius: 7px; font-size: 11.5px; color: var(--text); border-left: 2px solid var(--success); }
+  .auto-benefit strong { color: var(--success); font-weight: 600; }
+  .auto-meta { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
+  .auto-meta-item .lbl { color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-size: 9.5px; display: block; margin-bottom: 2px; }
+  .auto-meta-item .val { color: var(--text); font-weight: 500; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+  .auto-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-dim); border-color: var(--primary-dim); color: #fff; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--text-dim); padding: 6px 8px; }
+  .btn.ghost:hover { background: var(--surface-2); color: var(--primary); border-color: transparent; }
+  .btn .icon { width: 13px; height: 13px; }
+  .auto-status { display: flex; align-items: center; gap: 5px; font-size: 10.5px; padding: 3px 9px; border-radius: 999px; font-weight: 600; }
+  .auto-status.active { background: rgba(16,185,129,0.12); color: var(--success); }
+  .auto-status.warn { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .auto-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .auto-status.active::before { animation: pulse 1.6s infinite; }
+
+  /* Cómo funciona modal section */
+  .how-section { margin-bottom: 18px; }
+  .how-section h5 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 8px; font-weight: 600; }
+  .how-steps { list-style: none; padding: 0; }
+  .how-steps li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--border); font-size: 13px; line-height: 1.5; }
+  .how-steps li:last-child { border-bottom: none; }
+  .how-steps .step-bubble { width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .how-disclosure { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .how-disclosure summary { padding: 12px 16px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-dim); display: flex; align-items: center; gap: 8px; user-select: none; }
+  .how-disclosure summary:hover { color: var(--primary); }
+  .how-disclosure summary::-webkit-details-marker { display: none; }
+  .how-disclosure[open] summary { border-bottom: 1px solid var(--border); color: var(--primary); }
+  .how-disclosure .code-wrap { padding: 14px; }
+
+  /* Análisis buttons */
+  .analisis-buttons { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .analisis-btn { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; text-align: left; transition: all 0.2s; font-family: inherit; color: var(--text); }
+  .analisis-btn:hover { border-color: var(--primary); transform: translateY(-2px); background: var(--surface-2); }
+  .analisis-btn.active { border-color: var(--primary); background: var(--primary-soft); }
+  .ab-icon { width: 36px; height: 36px; border-radius: 9px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
+  .ab-icon .icon { width: 18px; height: 18px; }
+  .ab-text { display: flex; flex-direction: column; gap: 2px; }
+  .ab-text strong { font-size: 13.5px; font-weight: 600; }
+  .ab-text span { font-size: 11.5px; color: var(--text-dim); }
+
+  /* IA */
+  .ia-layout { display: grid; grid-template-columns: 1fr 300px; gap: 16px; }
+  @media (max-width: 900px) { .ia-layout { grid-template-columns: 1fr; } }
+  .ia-main { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; min-height: 360px; }
+  .ia-side { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .ia-side h4 { font-size: 12px; margin-bottom: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ia-q { display: block; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 5px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12.5px; cursor: pointer; font-family: inherit; line-height: 1.4; }
+  .ia-q:hover { border-color: var(--primary); color: var(--primary); }
+  .ia-output { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.7; background: var(--surface-2); border-radius: 10px; padding: 16px; min-height: 240px; white-space: pre-wrap; color: var(--text); }
+  .ia-output .label { color: var(--primary); font-weight: 600; }
+  .ia-thinking { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 12.5px; padding: 12px 0; }
+  .ia-thinking .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: bounce 1.4s infinite; }
+  .ia-thinking .dot:nth-child(2) { animation-delay: 0.2s; }
+  .ia-thinking .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-6px); opacity: 1; } }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 720px; width: 100%; max-height: 88vh; overflow-y: auto; animation: modalIn 0.2s ease-out; }
+  @keyframes modalIn { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 20px; }
+  .modal-close { background: var(--surface-2); border: none; color: var(--text); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  pre.code { background: #0a0e1a; color: #e2e8f0; padding: 14px; border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; border: 1px solid var(--border); }
+  pre.code .kw { color: #c084fc; } pre.code .str { color: #86efac; } pre.code .num-c { color: #fde68a; } pre.code .com { color: #64748b; font-style: italic; } pre.code .fn { color: #5eead4; }
+
+  /* Terminal */
+  .term { background: #050810; color: #e2e8f0; padding: 16px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; border: 1px solid #1a2030; max-height: 260px; overflow-y: auto; margin-bottom: 14px; }
+  .term-line { display: flex; gap: 10px; opacity: 0; animation: lineIn 0.3s forwards; }
+  @keyframes lineIn { to { opacity: 1; } }
+  .term-time { color: #475569; flex-shrink: 0; }
+  .term-msg { color: #cbd5e1; }
+  .term-msg.ok { color: #34d399; } .term-msg.warn { color: #fbbf24; } .term-msg.err { color: #f87171; } .term-msg.info { color: #60a5fa; }
+  .exec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 11px 14px; background: var(--surface-2); border-radius: 10px; border: 1px solid var(--border); }
+  .exec-spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .exec-status { font-size: 12.5px; font-weight: 600; }
+  .exec-elapsed { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-dim); }
+  .exec-result { display: none; }
+  .exec-result.show { display: block; animation: fadeIn 0.4s; }
+  .exec-result-head { font-size: 12px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .exec-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .exec-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px; }
+  .exec-stat .lbl { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .exec-stat .val { font-size: 19px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .exec-stat .delta-mini { font-size: 10.5px; font-weight: 600; margin-top: 2px; }
+  .exec-stat .delta-mini.up { color: var(--success); }
+  .exec-stat .delta-mini.down { color: var(--danger); }
+  .exec-chart-wrap { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; height: 200px; position: relative; }
+
+  /* Output mocks · base */
+  .notion-mock, .email-mock, .closure-mock, .report-mock, .powerbi-mock { background: #ffffff; color: #1a1a1a; border-radius: 12px; overflow: hidden; border: 1px solid #d1d5db; font-family: 'Inter', sans-serif; }
+  [data-theme="light"] .notion-mock, [data-theme="light"] .email-mock, [data-theme="light"] .closure-mock, [data-theme="light"] .report-mock, [data-theme="light"] .powerbi-mock { border-color: #cbd5e1; }
+
+  /* Notion */
+  .notion-bar { background: #f7f6f3; padding: 10px 16px; font-size: 11.5px; color: #6b7280; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; gap: 8px; }
+  .notion-bar .icon { width: 14px; height: 14px; color: #6b7280; }
+  .notion-body { padding: 20px 24px; }
+  .notion-date { font-size: 11px; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; font-weight: 600; }
+  .notion-h { font-size: 22px; font-weight: 700; color: #1f2937; margin-bottom: 16px; }
+  .notion-section { margin-bottom: 18px; }
+  .notion-section-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #4b5563; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f3f4f6; }
+  .notion-section-title .icon { width: 15px; height: 15px; color: #6b7280; }
+  .notion-task { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13.5px; color: #374151; }
+  .notion-task .check { width: 16px; height: 16px; border: 1.5px solid #9ca3af; border-radius: 4px; flex-shrink: 0; }
+  .notion-task.urgent .check { border-color: #ef4444; }
+  .tag { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-left: auto; }
+  .tag-red { background: #fee2e2; color: #b91c1c; }
+
+  /* Email */
+  .email-bar { background: #1a73e8; color: #fff; padding: 9px 16px; font-size: 12px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .email-bar .icon { width: 14px; height: 14px; }
+  .email-header { padding: 14px 18px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; }
+  .email-header .erow { display: flex; gap: 10px; font-size: 12.5px; padding: 3px 0; color: #374151; }
+  .email-header .elbl { font-weight: 600; color: #6b7280; min-width: 56px; }
+  .email-body { padding: 18px 20px; color: #1f2937; font-size: 13.5px; line-height: 1.6; }
+  .email-body h4 { font-size: 13px; margin-top: 16px; margin-bottom: 8px; color: #1f2937; }
+  .email-body p { margin-bottom: 10px; }
+  .email-list { padding-left: 22px; }
+  .email-list li { margin-bottom: 5px; font-size: 13px; }
+  .email-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+  .ek { background: #f3f4f6; border-radius: 8px; padding: 11px 13px; }
+  .ek-lbl { font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
+  .ek-val { font-size: 19px; font-weight: 700; color: #111827; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .ek-delta { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .ek-delta.up { color: #059669; }
+  .ek-delta.down { color: #dc2626; }
+  .email-attach { padding: 12px 18px; border-top: 1px solid #e5e7eb; background: #f9fafb; }
+  .attach { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; color: #374151; margin-right: 8px; margin-bottom: 4px; }
+  .attach .icon { width: 14px; height: 14px; color: #6b7280; }
+  .attach .asize { color: #9ca3af; font-size: 11px; }
+
+  /* Closure */
+  .closure-bar { background: #1f2937; color: #fff; padding: 10px 16px; font-size: 11.5px; display: flex; align-items: center; gap: 8px; }
+  .closure-bar .icon { width: 14px; height: 14px; }
+  .closure-body { padding: 20px 22px; color: #1f2937; }
+  .closure-h { font-size: 18px; font-weight: 700; margin-bottom: 14px; color: #111827; }
+  .closure-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .ck { background: #f9fafb; border-radius: 8px; padding: 12px 14px; border: 1px solid #e5e7eb; }
+  .ck-lbl { font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
+  .ck-val { font-size: 20px; font-weight: 700; color: #111827; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .ck-sub { font-size: 11px; font-weight: 600; margin-top: 2px; color: #6b7280; }
+  .ck-sub.up { color: #059669; }
+  .closure-sec { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1f2937; margin-top: 18px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e5e7eb; }
+  .closure-sec .icon { width: 15px; height: 15px; color: #6b7280; }
+  .closure-list { list-style: none; padding: 0; }
+  .closure-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; color: #374151; }
+  .closure-list .ok { width: 10px; height: 10px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+  .closure-list .pend { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; flex-shrink: 0; }
+  .closure-list .who { margin-left: auto; font-size: 11px; color: #6b7280; background: #f3f4f6; padding: 2px 8px; border-radius: 4px; }
+
+  /* Report (clients table, heatmap) */
+  .report-bar { background: #1e40af; color: #fff; padding: 10px 16px; font-size: 11.5px; display: flex; align-items: center; gap: 8px; }
+  .report-bar .icon { width: 14px; height: 14px; }
+  .report-mock .data-table { font-size: 12.5px; color: #1f2937; }
+  .report-mock .data-table th { background: #f3f4f6; color: #4b5563; }
+  .report-mock .data-table td { border-color: #e5e7eb; color: #1f2937; }
+  .report-mock .pill { color: #fff; }
+  .report-mock .pill.ok { background: #10b981; }
+  .report-mock .pill.warn { background: #f59e0b; }
+  .report-mock .pill.err { background: #ef4444; }
+
+  /* Heatmap */
+  .heatmap { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; }
+  .hm-row { display: grid; grid-template-columns: 60px repeat(11, 1fr); gap: 4px; }
+  .hm-label { display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: #4b5563; }
+  .hm-cell { padding: 10px 0; text-align: center; border-radius: 5px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hm-hcell { background: transparent; color: #9ca3af; font-weight: 600; font-size: 11px; padding: 4px 0; }
+  .hm-findings { margin-top: 14px; }
+  .hm-findings h4 { font-size: 13px; color: #1f2937; margin-bottom: 8px; }
+  .hm-finding { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 12.5px; color: #374151; border-bottom: 1px dashed #e5e7eb; }
+  .hm-finding:last-child { border-bottom: none; }
+  .hm-finding .pill { flex-shrink: 0; }
+  .hm-recommend { margin-top: 12px; padding: 12px 14px; background: rgba(20,184,166,0.10); border-left: 3px solid #14b8a6; border-radius: 6px; font-size: 13px; color: #1f2937; }
+  .hm-recommend strong { color: #0f766e; }
+
+  /* Power BI */
+  .powerbi-mock { background: #f3f3f3; }
+  .pb-bar { background: #F2C811; color: #1a1a1a; padding: 9px 16px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+  .pb-logo { background: #1a1a1a; color: #F2C811; padding: 3px 9px; border-radius: 3px; font-weight: 800; font-size: 11px; letter-spacing: 0.5px; }
+  .pb-status { margin-left: auto; font-size: 11px; font-weight: 500; opacity: 0.8; }
+  .pb-body { padding: 18px; background: #f3f3f3; }
+  .pb-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 600px) { .pb-tiles { grid-template-columns: repeat(2, 1fr); } }
+  .pb-tile { background: #fff; border-radius: 4px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .pb-lbl { font-size: 10.5px; color: #5f6368; text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
+  .pb-val { font-size: 20px; font-weight: 700; color: #1a1a1a; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .pb-delta { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .pb-delta.up { color: #0b8043; }
+  .pb-delta.down { color: #c5221f; }
+  .pb-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 600px) { .pb-charts { grid-template-columns: 1fr; } }
+  .pb-chart { background: #fff; border-radius: 4px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .pb-chart-title { font-size: 12px; font-weight: 600; color: #5f6368; margin-bottom: 10px; }
+  .pb-foot { margin-top: 12px; font-size: 10.5px; color: #5f6368; text-align: center; }
+
+  /* Tooltips */
+  .tip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%) translateY(-6px); background: #000; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 11px; line-height: 1.4; white-space: normal; width: 220px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.3); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+  .info-wrap { position: relative; }
+  .info-wrap:hover .tip, .info-wrap:focus-within .tip { opacity: 1; }
+
+  .icon { width: 16px; height: 16px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; stroke: currentColor; flex-shrink: 0; }
+  .icon-lg { width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">A</div>
+    <div class="brand-text">
+      <h1>Andina · Centro de Control de Gestión</h1>
+      <p>Pyme ficticia — datos simulados con fines demostrativos</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="chip live">LIVE</span>
+    <span class="chip" id="updateChip">Actualizado hace 2 min</span>
+    <span class="chip author">Demo · Gonzalo Márquez</span>
+    <button class="theme-toggle" id="themeToggle" title="Cambiar tema" aria-label="Cambiar tema"></button>
+  </div>
+</header>
+
+<div class="filterbar">
+  <span class="lbl">Período de análisis</span>
+  <div class="pill-toggle" id="periodToggle">
+    <button data-period="1">1 mes</button>
+    <button data-period="2">2 meses</button>
+    <button data-period="3" class="active">3 meses</button>
+  </div>
+  <span class="ctx" id="periodContext">Mostrando: Marzo · Abril · Mayo 2026</span>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <nav id="sideNav">
+      <div class="nav-section-title">Gestión</div>
+      <button class="nav-item active" data-mod="resumen" data-icon="layout"><span>Resumen ejecutivo</span></button>
+      <button class="nav-item" data-mod="ventas" data-icon="trend-up"><span>Ventas</span></button>
+      <button class="nav-item" data-mod="costos" data-icon="trend-down"><span>Costos y márgenes</span></button>
+      <div class="nav-section-title">Datos</div>
+      <button class="nav-item" data-mod="etl" data-icon="wrench"><span>Preparación de datos</span></button>
+      <div class="nav-section-title">Operaciones</div>
+      <button class="nav-item" data-mod="auto" data-icon="settings"><span>Automatizaciones</span><span class="nav-badge" id="autoBadge">7</span></button>
+      <button class="nav-item" data-mod="ia" data-icon="brain"><span>Análisis de Datos</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <strong>Skills demostradas</strong>
+      Reporting · Power BI · Power Query · Automatización · IA · KPIs
+    </div>
+  </aside>
+
+  <main class="content">
+
+    <!-- RESUMEN -->
+    <section class="module active" id="m-resumen">
+      <div class="module-head">
+        <h2>Resumen ejecutivo</h2>
+        <p>Lectura del negocio en el período seleccionado: KPIs agregados, comparación contra el período anterior de igual longitud, y desglose de cómo se llegó a estos números.</p>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title" id="resumenChartTitle">Facturación mensual · real vs. presupuesto</div>
+            <div class="card-sub" id="resumenChartSub">Período seleccionado · ARS millones</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartResumenRev"></canvas></div>
+      </div>
+
+      <div class="resumen-detail">
+        <div class="detail-card">
+          <h4><span data-icon="trend-up"></span> Qué empujó las ventas · por unidad de negocio</h4>
+          <div id="driversUnit"></div>
+        </div>
+        <div class="detail-card">
+          <h4><span data-icon="trend-down"></span> Qué movió los costos · por categoría</h4>
+          <div id="driversCost"></div>
+        </div>
+      </div>
+
+      <div class="card" style="border-left: 3px solid var(--primary); background: linear-gradient(90deg, rgba(20,184,166,0.05), transparent);">
+        <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 8px;">Sobre esta demo</h4>
+        <p style="font-size: 13px; color: var(--text-dim); line-height: 1.6;">Construí este panel como muestra de cómo encaro el análisis de gestión: KPIs, automatizaciones, lectura de datos y propuesta de mejoras. Andina es una pyme ficticia; los números son simulados con seed fija para que el comportamiento sea reproducible. El código, el diseño y los análisis los hice yo.</p>
+      </div>
+    </section>
+
+    <!-- VENTAS -->
+    <section class="module" id="m-ventas">
+      <div class="module-head">
+        <h2>Análisis de ventas</h2>
+        <p>Descomposición de la facturación por unidad de negocio y ranking de clientes. El período viene del filtro global de arriba; podés acotar además por unidad acá abajo.</p>
+      </div>
+      <div class="filters">
+        <span class="filter-label">Unidad</span>
+        <select class="filter-select" data-filter="unit">
+          <option value="all">Todas las unidades</option>
+          <option value="retail">Retail</option>
+          <option value="mayorista">Mayorista</option>
+          <option value="online">E-commerce</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Facturación mensual por unidad</div><div class="card-sub" id="ventasSubA">ARS millones</div></div></div>
+          <div class="chart-wrap"><canvas id="chartVentasUnit"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Real vs. presupuesto</div><div class="card-sub" id="ventasSubB">Cumplimiento mes a mes</div></div></div>
+          <div class="chart-wrap"><canvas id="chartVentasBudget"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Top 10 clientes</div><div class="card-sub">Facturación acumulada del período · click para drill-down</div></div></div>
+        <div class="chart-wrap" style="height: 340px;"><canvas id="chartClients"></canvas></div>
+      </div>
+    </section>
+
+    <!-- COSTOS -->
+    <section class="module" id="m-costos">
+      <div class="module-head">
+        <h2>Costos y márgenes</h2>
+        <p>Eficiencia operativa: composición de costos, evolución de margen y waterfall del último mes. El período viene del filtro global; acotá por unidad acá si querés ver una en particular.</p>
+      </div>
+      <div class="filters">
+        <span class="filter-label">Unidad</span>
+        <select class="filter-select" data-filter="unit">
+          <option value="all">Todas las unidades</option>
+          <option value="retail">Retail</option>
+          <option value="mayorista">Mayorista</option>
+          <option value="online">E-commerce</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Composición de costos del último mes</div><div class="card-sub" id="costosSubA"></div></div></div>
+          <div class="chart-wrap"><canvas id="chartCostosMix"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Margen bruto por unidad</div><div class="card-sub" id="costosSubB"></div></div></div>
+          <div class="chart-wrap"><canvas id="chartMargin"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Cómo se forma el resultado del mes</div><div class="card-sub" id="costosSubC"></div></div></div>
+        <div class="chart-wrap" style="height: 320px;"><canvas id="chartWaterfall"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ETL -->
+    <section class="module" id="m-etl">
+      <div class="module-head">
+        <h2>Preparación de los datos (Power Query)</h2>
+        <p>Cómo se transforman los datos crudos que vienen del sistema de gestión en la tabla final que alimenta los dashboards.</p>
+      </div>
+      <div class="explainer">
+        <div class="explainer-icon" data-icon="wrench"></div>
+        <div>
+          <h3>¿Para qué sirve esta vista?</h3>
+          <p>Los datos del sistema de gestión vienen "sucios": columnas mezcladas, formatos raros, sin presupuesto al lado. Acá se ve el proceso que los limpia y los deja listos para analizar. Es lo mismo que se hace dentro de Power Query en Excel/Power BI: una secuencia de pasos a la izquierda, y a la derecha cómo va quedando la tabla en cada paso.</p>
+          <span class="skill-tag">Skill: Excel avanzado · Power Query · Preparación de datos</span>
+        </div>
+      </div>
+      <div class="etl-layout">
+        <div class="etl-steps"><h4>Pasos aplicados</h4><div id="etlSteps"></div></div>
+        <div class="etl-preview">
+          <div class="etl-preview-head">
+            <div><div class="card-title" id="etlStepTitle">Paso 1 — Source</div><div class="card-sub" id="etlStepDesc">Conexión al archivo de ventas del ERP</div></div>
+            <span class="pill ok" id="etlRows">2.481 filas</span>
+          </div>
+          <div class="etl-code" id="etlCode"></div>
+          <div style="overflow-x: auto;"><table class="data-table" id="etlTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTOMATIZACIONES -->
+    <section class="module" id="m-auto">
+      <div class="module-head">
+        <h2>Automatizaciones</h2>
+        <p>Tareas que el sistema corre solo, sin intervención humana. Cada tarjeta muestra qué hace, cuándo corre y el beneficio concreto que aporta al equipo.</p>
+      </div>
+      <div class="explainer">
+        <div class="explainer-icon" data-icon="settings"></div>
+        <div>
+          <h3>¿Cómo leer este módulo?</h3>
+          <p>Cada tarjeta es una tarea que el sistema hace solo (sin que nadie la dispare). Tocá <strong>Probar ahora</strong> para ver exactamente lo que el equipo recibe cuando el job corre (el mail, la lista de tareas, el tablero). Tocá <strong>¿Cómo funciona?</strong> para ver el paso a paso explicado simple.</p>
+          <span class="skill-tag">Skill: Automatización de procesos · Optimización del trabajo del equipo</span>
+        </div>
+      </div>
+      <div class="auto-grid" id="autoGrid"></div>
+    </section>
+
+    <!-- ANÁLISIS DE DATOS -->
+    <section class="module" id="m-ia">
+      <div class="module-head">
+        <h2>Análisis de Datos</h2>
+        <p>Lectura del trimestre con contexto, riesgos identificados y un plan de mejora concreto. Las respuestas se calculan sobre el dataset de Andina — no hay datos externos.</p>
+      </div>
+      <div class="explainer">
+        <div class="explainer-icon" data-icon="brain"></div>
+        <div>
+          <h3>Cómo está armado este módulo</h3>
+          <p>Cada botón abajo abre un análisis específico: ejecutivo, costos en contexto macro, riesgos detectados y un plan de mejora con acciones concretas. No hay chat libre — esto evita el problema clásico de las respuestas inventadas. <strong>Todo lo que se muestra se calcula sobre los datos reales de Andina (ficticios pero coherentes).</strong></p>
+          <span class="skill-tag">Skill: Análisis de gestión · Lectura de datos · Recomendaciones</span>
+        </div>
+      </div>
+      <div class="analisis-buttons">
+        <button class="analisis-btn" data-a="ejecutivo">
+          <div class="ab-icon" data-icon="trend-up"></div>
+          <div class="ab-text"><strong>Análisis ejecutivo · Mayo</strong><span>Lectura general del mes cerrado</span></div>
+        </button>
+        <button class="analisis-btn" data-a="costos">
+          <div class="ab-icon" data-icon="trend-down"></div>
+          <div class="ab-text"><strong>Costos en contexto macro</strong><span>Inflación, combustible, mix de costos</span></div>
+        </button>
+        <button class="analisis-btn" data-a="riesgos">
+          <div class="ab-icon" data-icon="alert"></div>
+          <div class="ab-text"><strong>Riesgos detectados</strong><span>Concentración, dependencia, estacionalidad</span></div>
+        </button>
+        <button class="analisis-btn" data-a="plan">
+          <div class="ab-icon" data-icon="sparkles"></div>
+          <div class="ab-text"><strong>Plan de mejora · 6 acciones</strong><span>Recomendaciones priorizadas con impacto estimado</span></div>
+        </button>
+      </div>
+      <div class="ia-output" id="iaOutput" style="margin-top: 16px;">Elegí un análisis arriba para verlo.</div>
+    </section>
+
+  </main>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="card-title" id="modalTitle">Detalle</div>
+        <div class="card-sub" id="modalSub"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============ UTILS ============ */
+const fmt = n => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(Math.round(n));
+const fmt1 = n => new Intl.NumberFormat('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+const fmtM = n => '$ ' + fmt1(n) + ' M';
+const fmtPct = n => (n>=0?'+':'') + n.toFixed(1) + '%';
+const fmtPP = n => (n>=0?'+':'') + n.toFixed(1) + ' pp';
+function seededRandom(seed) { let x = seed; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
+
+/* ============ ICONS ============ */
+const ICONS = {
+  'layout':       '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
+  'wrench':       '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  'settings':     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  'brain':        '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/>',
+  'refresh':      '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  'alert':        '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  'mail':         '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
+  'landmark':     '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12,2 20,7 4,7"/>',
+  'activity':     '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  'database':     '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  'upload-cloud': '<polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/><polyline points="16 16 12 12 8 16"/>',
+  'sun':          '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+  'moon':         '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  'play':         '<polygon points="6 4 20 12 6 20 6 4"/>',
+  'code':         '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  'sparkles':     '<path d="M12 3l1.9 5.7L19 10l-5.1 1.3L12 17l-1.9-5.7L5 10l5.1-1.3z"/><path d="M19 3l.7 2L21 6l-1.3.3L19 8l-.7-1.7L17 6l1.3-.3z"/>',
+  'trend-up':     '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+  'trend-down':   '<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>',
+  'pin':          '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
+  'help':         '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  'chevron-down': '<polyline points="6 9 12 15 18 9"/>',
+  'sunrise':      '<path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/><polyline points="8 6 12 2 16 6"/>',
+  'sunset':       '<path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="9" x2="12" y2="2"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/><polyline points="16 5 12 9 8 5"/>',
+  'users':        '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  'grid':         '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  'phone':        '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.33 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  'calendar':     '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  'video':        '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>',
+  'paperclip':    '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  'file-text':    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
+};
+function icon(name, cls = 'icon') { return `<svg class="${cls}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`; }
+
+/* ============ DATA ============ */
+const MONTHS_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_ES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const UNITS = ['retail', 'mayorista', 'online'];
+const UNIT_LABELS = { retail: 'Retail', mayorista: 'Mayorista', online: 'E-commerce' };
+const UNIT_COLORS = { retail: '#14b8a6', mayorista: '#f97316', online: '#3b82f6' };
+const COST_LABELS = { logistica: 'Logística', insumos: 'Insumos', personal: 'Personal', marketing: 'Marketing', otros: 'Otros' };
+const COST_COLORS = { logistica: '#f97316', insumos: '#14b8a6', personal: '#3b82f6', marketing: '#a855f7', otros: '#64748b' };
+const CLIENTS_NAMES = ['Distribuidora Sur', 'Mayorista del Valle', 'Comercial Norte', 'Almacenes Centrales', 'Patagonia Retail', 'Grupo Andes', 'Cooperativa El Trébol', 'Supermercados Río', 'Logística Cuyo', 'Distrigas SA', 'Mercado Andino', 'Express Trelew'];
+
+function genMonths() {
+  const months = [];
+  const today = new Date(2026, 4, 1);
+  for (let i = 23; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    months.push({ year: d.getFullYear(), month: d.getMonth(), label: MONTHS_ES[d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2), labelFull: MONTHS_ES_FULL[d.getMonth()] + ' ' + d.getFullYear(), idx: 23 - i });
+  }
+  return months;
+}
+
+const DATASET = (function() {
+  const months = genMonths();
+  return months.map((m, i) => {
+    const rng = seededRandom(42 + i * 7);
+    const units = {};
+    UNITS.forEach((u) => {
+      const baseRev = u === 'retail' ? 55 + i*1.1 : u === 'mayorista' ? 50 + i*0.9 : 8 + i*0.7;
+      const season = (m.month === 10 || m.month === 11) ? 1.22 : (m.month === 0 ? 0.78 : (m.month === 1 ? 0.88 : (m.month === 6 ? 0.94 : 1)));
+      // Inflación acumulada (4% mensual aprox)
+      const infl = Math.pow(1.04, i);
+      // EVENTOS — Marzo (i=21) normal · Abril (i=22) pico ecommerce · Mayo (i=23) ajuste tarifas
+      let revMult = 1.0;
+      if (i === 22 && u === 'online') revMult = 1.42;          // Campaña Día de la Madre
+      if (i === 23 && u === 'mayorista') revMult = 1.08;       // Reposiciones tras feriado
+      if (i === 21 && u === 'mayorista') revMult = 0.94;       // Marzo flojo en mayorista
+      const noise = 0.88 + rng() * 0.24;
+      const real = +(baseRev * season * noise * revMult * infl).toFixed(2);
+      const budget = +(baseRev * season * (0.96 + rng()*0.08) * infl).toFixed(2);
+      const margenObj = u === 'retail' ? 0.32 : u === 'mayorista' ? 0.22 : 0.41;
+      // Mayo: presión de margen por combustible
+      const margenDrop = (i === 23) ? 0.025 : 0;
+      const margenReal = margenObj + (rng()-0.5)*0.06 - margenDrop;
+      let totalUCost = real * (1 - margenReal);
+      const mix = u === 'retail'    ? { logistica: 0.22, insumos: 0.40, personal: 0.22, marketing: 0.09, otros: 0.07 }
+                : u === 'mayorista' ? { logistica: 0.30, insumos: 0.45, personal: 0.15, marketing: 0.04, otros: 0.06 }
+                                    : { logistica: 0.12, insumos: 0.30, personal: 0.25, marketing: 0.25, otros: 0.08 };
+      const costs = {};
+      let assigned = 0;
+      const keys = Object.keys(mix);
+      keys.forEach((k, ki) => {
+        if (ki === keys.length - 1) costs[k] = +(totalUCost - assigned).toFixed(2);
+        else { const v = +(totalUCost * (mix[k] + (rng()-0.5)*0.04)).toFixed(2); costs[k] = v; assigned += v; }
+      });
+      // Mayo: aumento de combustible (impacta logística +22%)
+      if (i === 23) {
+        const extra = +(costs.logistica * 0.22).toFixed(2);
+        costs.logistica = +(costs.logistica + extra).toFixed(2);
+        totalUCost = +(totalUCost + extra).toFixed(2);
+      }
+      // Abril: campaña ecommerce sube marketing online
+      if (i === 22 && u === 'online') {
+        const extra = +(costs.marketing * 0.45).toFixed(2);
+        costs.marketing = +(costs.marketing + extra).toFixed(2);
+        totalUCost = +(totalUCost + extra).toFixed(2);
+      }
+      units[u] = { revenue: real, budget, costs, costTotal: +totalUCost.toFixed(2), margen: +((real - totalUCost)/real*100).toFixed(1) };
+    });
+    const totalRev = Object.values(units).reduce((a,b) => a + b.revenue, 0);
+    const totalBudget = Object.values(units).reduce((a,b) => a + b.budget, 0);
+    const totalCost = Object.values(units).reduce((a,b) => a + b.costTotal, 0);
+    return {
+      ...m, units,
+      totalRevenue: +totalRev.toFixed(2), totalBudget: +totalBudget.toFixed(2), totalCost: +totalCost.toFixed(2),
+      clientes_activos: Math.round(170 + i * 1.4 + (rng()-0.5)*16),
+      dso: Math.round(43 - i * 0.22 + (rng()-0.5)*5),
+      pedidos: Math.round(1380 + i * 18 + totalRev*1.8 + (rng()-0.5)*140),
+    };
+  });
+})();
+
+const CLIENT_PROFILES = CLIENTS_NAMES.map((name, i) => {
+  const rng = seededRandom(100 + i);
+  return { name, share: 0.05 + rng() * 0.12, volatility: 0.7 + rng() * 0.5, seed: 100 + i };
+});
+
+/* ============ STATE ============ */
+const state = { period: 3, unit: 'all' };
+
+// Devuelve los meses del período actual (los últimos N) + los N anteriores para comparación
+function getPeriodSlices() {
+  const N = state.period;
+  const total = DATASET.length;
+  const current = DATASET.slice(total - N, total);
+  const previous = DATASET.slice(total - 2*N, total - N);
+  return { current, previous };
+}
+
+// Aplica filtro de unidad sobre un mes
+function unitFilter(m) {
+  if (state.unit === 'all') return m;
+  const u = m.units[state.unit];
+  return {
+    ...m,
+    units: { [state.unit]: u },
+    totalRevenue: u.revenue,
+    totalBudget: u.budget,
+    totalCost: u.costTotal,
+  };
+}
+
+function aggregate(slice) {
+  return {
+    revenue: slice.reduce((a, m) => a + m.totalRevenue, 0),
+    budget: slice.reduce((a, m) => a + m.totalBudget, 0),
+    cost: slice.reduce((a, m) => a + m.totalCost, 0),
+    pedidos: slice.reduce((a, m) => a + m.pedidos, 0),
+    clientes: slice[slice.length-1] ? slice[slice.length-1].clientes_activos : 0,
+    dso: slice[slice.length-1] ? slice[slice.length-1].dso : 0,
+  };
+}
+
+/* ============ KPIs ============ */
+function computeKPIs() {
+  const { current, previous } = getPeriodSlices();
+  const cur = aggregate(current);
+  const prev = aggregate(previous);
+  const pct = (a,b) => b === 0 ? 0 : (a-b)/b*100;
+  const margenCur = (cur.revenue - cur.cost) / cur.revenue * 100;
+  const margenPrev = (prev.revenue - prev.cost) / prev.revenue * 100;
+  const ticketCur = cur.revenue * 1_000_000 / cur.pedidos;
+  const ticketPrev = prev.revenue * 1_000_000 / prev.pedidos;
+  const cashFlowCur = cur.revenue * (margenCur/100) * 0.78;
+  const cashFlowPrev = prev.revenue * (margenPrev/100) * 0.78;
+  const periodLabel = state.period === 1 ? 'mes' : state.period + ' meses';
+  const prevPeriodLabel = state.period === 1 ? 'mes anterior' : state.period + ' meses anteriores';
+  return [
+    { label: 'Facturación', value: cur.revenue, fmt: v => fmtM(v), delta: pct(cur.revenue, prev.revenue), vsBudget: pct(cur.revenue, cur.budget), tip: `Lo que vendimos en el período (${periodLabel}), sumado. Se compara contra los ${prevPeriodLabel}.` },
+    { label: 'Margen bruto', value: margenCur, fmt: v => v.toFixed(1)+'%', delta: margenCur - margenPrev, vsBudget: 0, fmtType: 'pp', tip: 'De cada $100 que vendemos, cuánto queda después de pagar los costos directos.' },
+    { label: 'Ticket promedio', value: ticketCur, fmt: v => '$ '+fmt(v), delta: pct(ticketCur, ticketPrev), vsBudget: 0, tip: 'Cuánto vendemos en promedio por pedido. Sube cuando el cliente compra más o productos más caros.' },
+    { label: 'Clientes activos', value: cur.clientes, fmt: v => fmt(v), delta: pct(cur.clientes, prev.clientes), vsBudget: 0, tip: 'Cuántos clientes nos compraron al menos una vez en el último mes del período.' },
+    { label: 'Días de cobro', value: cur.dso, fmt: v => v + ' días', delta: pct(cur.dso, prev.dso), vsBudget: 0, inverted: true, tip: 'Días promedio que tardamos en cobrarle a un cliente desde que le facturamos. Cuanto menor, mejor para el flujo de caja.' },
+    { label: 'Flujo de caja', value: cashFlowCur, fmt: v => fmtM(v), delta: pct(cashFlowCur, cashFlowPrev), vsBudget: 0, tip: 'Plata que generó la operación en el período (antes de impuestos e inversiones). Lo que efectivamente entra a la caja.' }
+  ];
+}
+
+function renderKPIs() {
+  const KPIS = computeKPIs();
+  const el = document.getElementById('kpiGrid');
+  el.innerHTML = KPIS.map((k, idx) => {
+    const isUp = k.inverted ? k.delta < 0 : k.delta > 0;
+    const isDown = k.inverted ? k.delta > 0 : k.delta < 0;
+    const cls = isUp ? 'up' : (isDown ? 'down' : 'flat');
+    const arrow = isUp ? '↑' : (isDown ? '↓' : '·');
+    const deltaFmt = k.fmtType === 'pp' ? fmtPP(k.delta) : fmtPct(k.delta);
+    const vsBFmt = k.vsBudget === 0 ? '' : (k.fmtType === 'pp' ? fmtPP(k.vsBudget) : fmtPct(k.vsBudget));
+    return `
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">${k.label}</span>
+          <div class="info-wrap"><button class="info-btn">i</button><div class="tip">${k.tip}</div></div>
+        </div>
+        <div class="kpi-value" data-target="${k.value}">${k.fmt(0)}</div>
+        <div class="kpi-meta">
+          <span class="delta ${cls}">${arrow} ${deltaFmt}</span>
+          ${vsBFmt ? `<span class="kpi-sub">vs. ppto: ${vsBFmt}</span>` : `<span class="kpi-sub">vs. período anterior</span>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+  document.querySelectorAll('.kpi-value').forEach((node, idx) => {
+    const target = parseFloat(node.dataset.target);
+    const k = KPIS[idx];
+    const start = performance.now();
+    function step(t) {
+      const p = Math.min(1, (t - start) / 700);
+      node.textContent = k.fmt(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ============ CHART HELPERS ============ */
+const chartTextColor = () => getComputedStyle(document.body).getPropertyValue('--text-dim').trim();
+const chartGridColor = () => getComputedStyle(document.body).getPropertyValue('--border').trim();
+let charts = {};
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+function setupChartDefaults() { Chart.defaults.color = chartTextColor(); Chart.defaults.borderColor = chartGridColor(); Chart.defaults.font.family = 'Inter, sans-serif'; }
+
+/* ============ RESUMEN ============ */
+function renderResumen() {
+  setupChartDefaults();
+  const { current, previous } = getPeriodSlices();
+  document.getElementById('resumenChartSub').textContent = `${current.map(m=>m.label).join(' · ')} · ARS millones`;
+
+  // Chart: bars agrupados (real vs presupuesto) — funciona para 1/2/3 meses
+  destroyChart('resumen');
+  charts.resumen = new Chart(document.getElementById('chartResumenRev'), {
+    type: 'bar',
+    data: {
+      labels: current.map(m => m.labelFull),
+      datasets: [
+        { label: 'Real', data: current.map(m => m.totalRevenue), backgroundColor: '#14b8a6', borderRadius: 6 },
+        { label: 'Presupuesto', data: current.map(m => m.totalBudget), backgroundColor: 'rgba(249,115,22,0.7)', borderRadius: 6 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtM(c.parsed.y)}` } } } }
+  });
+
+  // Drivers por unidad — contribución de cada unidad a la variación vs período anterior
+  const driversU = document.getElementById('driversUnit');
+  driversU.innerHTML = UNITS.map(u => {
+    const curU = current.reduce((a, m) => a + m.units[u].revenue, 0);
+    const prevU = previous.reduce((a, m) => a + m.units[u].revenue, 0);
+    const delta = curU - prevU;
+    const pctDelta = prevU === 0 ? 0 : (delta/prevU)*100;
+    return `
+      <div class="driver-row">
+        <span class="name"><span class="dot" style="background:${UNIT_COLORS[u]}"></span>${UNIT_LABELS[u]}</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span style="color: var(--text-dim); font-size: 12px;">${fmtM(curU)}</span>
+          <span class="val ${delta>=0?'pos':'neg'}" style="min-width: 110px; text-align: right;">${delta>=0?'+':'−'}${fmtM(Math.abs(delta)).replace('$ ','$')} (${fmtPct(pctDelta)})</span>
+        </span>
+      </div>
+    `;
+  }).join('');
+
+  // Drivers por categoría de costo
+  const costAgg = { logistica: 0, insumos: 0, personal: 0, marketing: 0, otros: 0 };
+  const costPrev = { logistica: 0, insumos: 0, personal: 0, marketing: 0, otros: 0 };
+  current.forEach(m => UNITS.forEach(u => Object.keys(costAgg).forEach(k => costAgg[k] += m.units[u].costs[k])));
+  previous.forEach(m => UNITS.forEach(u => Object.keys(costPrev).forEach(k => costPrev[k] += m.units[u].costs[k])));
+  const driversC = document.getElementById('driversCost');
+  driversC.innerHTML = Object.keys(costAgg).map(k => {
+    const delta = costAgg[k] - costPrev[k];
+    const pctDelta = costPrev[k] === 0 ? 0 : (delta/costPrev[k])*100;
+    return `
+      <div class="driver-row">
+        <span class="name"><span class="dot" style="background:${COST_COLORS[k]}"></span>${COST_LABELS[k]}</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span style="color: var(--text-dim); font-size: 12px;">${fmtM(costAgg[k])}</span>
+          <span class="val ${delta<=0?'pos':'neg'}" style="min-width: 110px; text-align: right;">${delta>=0?'+':'−'}${fmtM(Math.abs(delta)).replace('$ ','$')} (${fmtPct(pctDelta)})</span>
+        </span>
+      </div>
+    `;
+  }).join('');
+
+}
+
+/* ============ VENTAS ============ */
+function renderVentas() {
+  setupChartDefaults();
+  const { current } = getPeriodSlices();
+  const data = current.map(m => unitFilter(m));
+  const units = state.unit === 'all' ? UNITS : [state.unit];
+
+  document.getElementById('ventasSubA').textContent = `${state.unit === 'all' ? '3 unidades' : UNIT_LABELS[state.unit]} · ARS millones`;
+  document.getElementById('ventasSubB').textContent = `Cumplimiento mes a mes · ${current.length} ${current.length===1?'mes':'meses'}`;
+
+  destroyChart('ventasUnit');
+  charts.ventasUnit = new Chart(document.getElementById('chartVentasUnit'), {
+    type: 'bar',
+    data: { labels: data.map(d => d.label), datasets: units.map(u => ({ label: UNIT_LABELS[u], data: data.map(d => d.units[u] ? d.units[u].revenue : 0), backgroundColor: UNIT_COLORS[u], borderRadius: 4 })) },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtM(c.parsed.y)}` } } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+  });
+
+  destroyChart('ventasBudget');
+  charts.ventasBudget = new Chart(document.getElementById('chartVentasBudget'), {
+    type: 'bar',
+    data: { labels: data.map(d => d.label), datasets: [ { label: 'Real', data: data.map(d => d.totalRevenue), backgroundColor: '#14b8a6', borderRadius: 4 }, { label: 'Presupuesto', data: data.map(d => d.totalBudget), backgroundColor: 'rgba(249,115,22,0.7)', borderRadius: 4 } ] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtM(c.parsed.y)}` } } } }
+  });
+
+  const totalRev = data.reduce((a,d) => a + d.totalRevenue, 0);
+  const clientsData = CLIENT_PROFILES.map(c => {
+    const rng = seededRandom(c.seed + state.period * 13 + (state.unit === 'all' ? 0 : state.unit.length * 7));
+    const unitFactor = state.unit === 'all' ? 1 : (state.unit === 'mayorista' ? 1.3 : state.unit === 'retail' ? 0.9 : 0.5);
+    const value = totalRev * c.share * (0.8 + rng()*0.5) * unitFactor;
+    return { name: c.name, value: +value.toFixed(1) };
+  }).sort((a,b) => b.value - a.value).slice(0, 10);
+  destroyChart('clients');
+  charts.clients = new Chart(document.getElementById('chartClients'), {
+    type: 'bar',
+    data: { labels: clientsData.map(c => c.name), datasets: [{ data: clientsData.map(c => c.value), backgroundColor: '#14b8a6', borderRadius: 4 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtM(c.parsed.x) } } }, onClick: (e, els) => { if (els[0]) openClientDetail(clientsData[els[0].index]); } }
+  });
+}
+
+/* ============ COSTOS ============ */
+function renderCostos() {
+  setupChartDefaults();
+  const { current } = getPeriodSlices();
+  const data = current.map(m => unitFilter(m));
+  const units = state.unit === 'all' ? UNITS : [state.unit];
+  const last = data[data.length-1];
+
+  document.getElementById('costosSubA').textContent = `${last.label} · ${state.unit === 'all' ? '3 unidades' : UNIT_LABELS[state.unit]}`;
+  document.getElementById('costosSubB').textContent = `% sobre facturación · ${data.length} ${data.length===1?'mes':'meses'}`;
+  document.getElementById('costosSubC').textContent = `${last.label} · ${state.unit === 'all' ? '3 unidades' : UNIT_LABELS[state.unit]}`;
+
+  const costAgg = { logistica: 0, insumos: 0, personal: 0, marketing: 0, otros: 0 };
+  units.forEach(u => { const c = last.units[u].costs; Object.keys(c).forEach(k => costAgg[k] += c[k]); });
+
+  destroyChart('costosMix');
+  charts.costosMix = new Chart(document.getElementById('chartCostosMix'), {
+    type: 'doughnut',
+    data: { labels: Object.keys(costAgg).map(k => COST_LABELS[k]), datasets: [{ data: Object.values(costAgg), backgroundColor: Object.keys(costAgg).map(k => COST_COLORS[k]), borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right' }, tooltip: { callbacks: { label: c => `${c.label}: ${fmtM(c.parsed)} (${(c.parsed/Object.values(costAgg).reduce((a,b)=>a+b,0)*100).toFixed(1)}%)` } } } }
+  });
+
+  destroyChart('margin');
+  charts.margin = new Chart(document.getElementById('chartMargin'), {
+    type: 'bar',
+    data: { labels: data.map(d => d.label), datasets: units.map(u => ({ label: UNIT_LABELS[u], data: data.map(d => d.units[u] ? d.units[u].margen : null), backgroundColor: UNIT_COLORS[u], borderRadius: 4 })) },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt1(c.parsed.y)}%` } } }, scales: { y: { ticks: { callback: v => v + '%' } } } }
+  });
+
+  const totalCost = Object.values(costAgg).reduce((a,b) => a+b, 0);
+  const revLast = units.reduce((a,u) => a + last.units[u].revenue, 0);
+  const wfData = [
+    { label: 'Facturación', value: revLast, type: 'total' },
+    { label: 'Insumos', value: -costAgg.insumos, type: 'neg' },
+    { label: 'Logística', value: -costAgg.logistica, type: 'neg' },
+    { label: 'Personal', value: -costAgg.personal, type: 'neg' },
+    { label: 'Marketing', value: -costAgg.marketing, type: 'neg' },
+    { label: 'Otros', value: -costAgg.otros, type: 'neg' },
+    { label: 'Resultado', value: revLast - totalCost, type: 'total' }
+  ];
+  destroyChart('waterfall');
+  charts.waterfall = new Chart(document.getElementById('chartWaterfall'), {
+    type: 'bar',
+    data: { labels: wfData.map(w => w.label), datasets: [{ data: wfData.map(v => Math.abs(v.value)), backgroundColor: wfData.map(w => w.type === 'total' ? '#14b8a6' : '#ef4444'), borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtM(wfData[c.dataIndex].value) } } }, scales: { y: { ticks: { callback: v => '$' + v + 'M' } } } }
+  });
+}
+
+/* ============ ETL ============ */
+const ETL_STEPS = [
+  { name: 'Source', desc: 'Conexión al archivo de ventas del ERP (CSV exportado por SAP B1)', code: '<span class="kw">let</span>\n  Source = <span class="fn">Csv.Document</span>(<span class="fn">File.Contents</span>(<span class="str">"\\\\srv01\\erp\\export\\ventas_2026.csv"</span>),\n    [Delimiter=<span class="str">";"</span>, Columns=<span class="kw">12</span>, Encoding=<span class="kw">1252</span>])\n<span class="kw">in</span>\n  Source', cols: ['Column1','Column2','Column3','Column4','Column5'], rows: [['Fecha','Cliente','Producto','Cantidad','Monto'],['2026-05-02','C001','SKU-1124','12','15400.00'],['2026-05-02','C087','SKU-2210','3','42100.00'],['2026-05-03','C014','SKU-1124','8','10240.00']] },
+  { name: 'Promote Headers', desc: 'Convertir la primera fila en encabezados', code: '#"Promoted Headers" = <span class="fn">Table.PromoteHeaders</span>(Source, [PromoteAllScalars=<span class="kw">true</span>])', cols: ['Fecha','Cliente','Producto','Cantidad','Monto'], rows: [['2026-05-02','C001','SKU-1124','12','15400.00'],['2026-05-02','C087','SKU-2210','3','42100.00'],['2026-05-03','C014','SKU-1124','8','10240.00'],['2026-05-03','C055','SKU-3301','6','89400.00']] },
+  { name: 'Changed Type', desc: 'Detectar tipos de datos (fecha, número, texto)', code: '#"Changed Type" = <span class="fn">Table.TransformColumnTypes</span>(#"Promoted Headers",{\n  {<span class="str">"Fecha"</span>, <span class="kw">type</span> date},\n  {<span class="str">"Cantidad"</span>, <span class="kw">Int64.Type</span>},\n  {<span class="str">"Monto"</span>, <span class="kw">type</span> number}\n})', cols: ['Fecha','Cliente','Producto','Cantidad','Monto'], rows: [['02/05/2026','C001','SKU-1124','12','15.400,00'],['02/05/2026','C087','SKU-2210','3','42.100,00']] },
+  { name: 'Merge Presupuesto', desc: 'Cruzar con la tabla de presupuesto por cliente y categoría', code: '#"Merged" = <span class="fn">Table.NestedJoin</span>(#"Changed Type", {<span class="str">"Cliente"</span>, <span class="str">"Categoría"</span>},\n  Presupuesto, {<span class="str">"Cliente"</span>, <span class="str">"Categoría"</span>}, <span class="str">"Ppto"</span>, <span class="kw">JoinKind.LeftOuter</span>)', cols: ['Fecha','Cliente','Producto','Monto','Ppto.Monto'], rows: [['02/05/2026','C001','SKU-1124','15.400,00','14.000,00'],['02/05/2026','C087','SKU-2210','42.100,00','45.000,00']] },
+  { name: 'Add Variance Column', desc: 'Agregar columna calculada: desvío vs. presupuesto', code: '#"Added Variance" = <span class="fn">Table.AddColumn</span>(#"Merged", <span class="str">"Variance%"</span>,\n  <span class="kw">each</span> ([Monto] - [Ppto.Monto]) / [Ppto.Monto], <span class="kw">type</span> number)', cols: ['Cliente','Monto','Ppto','Variance%'], rows: [['C001','15.400,00','14.000,00','+10,0%'],['C087','42.100,00','45.000,00','-6,4%'],['C014','10.240,00','11.000,00','-6,9%']] },
+  { name: 'Group By', desc: 'Agrupar por mes y categoría para el modelo final', code: '#"Grouped" = <span class="fn">Table.Group</span>(#"Added Variance", {<span class="str">"Mes"</span>, <span class="str">"Categoría"</span>}, {\n  {<span class="str">"Total"</span>, <span class="kw">each</span> <span class="fn">List.Sum</span>([Monto]), <span class="kw">type</span> number},\n  {<span class="str">"Ppto"</span>, <span class="kw">each</span> <span class="fn">List.Sum</span>([Ppto.Monto]), <span class="kw">type</span> number}\n})', cols: ['Mes','Categoría','Total','Ppto','Var%'], rows: [['2026-05','Retail','58.400.000','55.000.000','+6,2%'],['2026-05','Mayorista','71.200.000','75.000.000','-5,1%'],['2026-05','Online','12.800.000','11.500.000','+11,3%']] }
+];
+
+function renderETL() {
+  const stepsEl = document.getElementById('etlSteps');
+  stepsEl.innerHTML = ETL_STEPS.map((s, i) => `<div class="etl-step ${i===0?'active':''}" data-step="${i}"><span class="step-num">${i+1}</span><span>${s.name}</span></div>`).join('');
+  stepsEl.querySelectorAll('.etl-step').forEach(el => el.addEventListener('click', () => {
+    stepsEl.querySelectorAll('.etl-step').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    showETLStep(parseInt(el.dataset.step));
+  }));
+  showETLStep(0);
+}
+function showETLStep(i) {
+  const s = ETL_STEPS[i];
+  document.getElementById('etlStepTitle').textContent = `Paso ${i+1} — ${s.name}`;
+  document.getElementById('etlStepDesc').textContent = s.desc;
+  document.getElementById('etlCode').innerHTML = s.code;
+  const tbl = document.getElementById('etlTable');
+  tbl.innerHTML = '<thead><tr>' + s.cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead>' + '<tbody>' + s.rows.map(r => '<tr>' + r.map((c,j) => `<td class="${j>=3?'num':''}">${c}</td>`).join('') + '</tr>').join('') + '</tbody>';
+}
+
+/* ============ AUTOMATIZACIONES ============ */
+const AUTOMATIONS = [
+  { icon: 'sunrise', title: 'Agenda matutina del equipo', status: 'active',
+    desc: 'Cada mañana arma la lista de tareas, llamadas y vencimientos del día y la deja lista al equipo en Notion.',
+    benefit: 'Cada persona arranca el día sabiendo qué hacer. Sin reuniones de coordinación.',
+    cronHuman: 'Lunes a viernes · 07:30', lastRun: 'Hoy 07:30 · OK', nextRun: 'Mañana 07:30',
+    how: [
+      'Lee las tareas pendientes del día anterior y los compromisos del calendario.',
+      'Detecta vencimientos próximos (facturas, contratos, recordatorios).',
+      'Arma una lista priorizada por urgencia y la publica en el espacio de Notion del equipo.',
+      'Manda un push notification al celular de cada responsable con su parte.',
+    ],
+    output: 'notion'
+  },
+  { icon: 'mail', title: 'Reporte semanal a dirección', status: 'active',
+    desc: 'Cada lunes a las 09:00 arma un PDF con los KPIs de la semana y un Excel con el detalle, y los manda por mail a los directivos.',
+    benefit: 'La dirección recibe el informe sin tener que pedirlo. 4 destinatarios, 0 horas de trabajo manual.',
+    cronHuman: 'Lunes · 09:00', lastRun: 'Lun 19/05 · OK · 4 destinatarios', nextRun: 'Lun 26/05 · 09:00',
+    how: [
+      'Junta toda la información de la semana cerrada (lunes a domingo).',
+      'Arma un Excel con varias hojas: por unidad, por cliente, por KPI, por desvíos.',
+      'Genera un PDF ejecutivo con gráficos y comentarios.',
+      'Manda el mail con ambos archivos adjuntos a la lista de directivos.',
+    ],
+    output: 'email'
+  },
+  { icon: 'sunset', title: 'Cierre del día ejecutivo', status: 'active',
+    desc: 'A las 19:00 consolida el día: ventas, pedidos, tareas hechas y pendientes para mañana. Manda mail al CEO y deja todo en Notion.',
+    benefit: 'El CEO ve el día cerrado antes de irse, sin pedir nada al equipo.',
+    cronHuman: 'Lunes a viernes · 19:00', lastRun: 'Ayer 19:00 · OK', nextRun: 'Hoy 19:00',
+    how: [
+      'Trae las ventas, pedidos y movimientos del día.',
+      'Cruza con la lista de tareas del equipo (qué se hizo, qué quedó pendiente).',
+      'Detecta highlights del día (picos, problemas, hitos).',
+      'Manda el informe por mail al CEO y lo deja en Notion para consulta.',
+    ],
+    output: 'closure'
+  },
+  { icon: 'users', title: 'Seguimiento de clientes inactivos', status: 'active',
+    desc: 'Cada lunes detecta clientes que dejaron de comprar y arma una lista priorizada por monto histórico para el equipo comercial.',
+    benefit: 'Recuperación temprana. Promedio: 3 clientes recuperados por mes que ya estaban a punto de irse.',
+    cronHuman: 'Lunes · 09:00', lastRun: 'Lun 19/05 · 7 clientes detectados', nextRun: 'Lun 26/05 · 09:00',
+    how: [
+      'Recorre la base y busca clientes sin compras hace 30, 60 o 90 días.',
+      'Los ordena por facturación histórica (los más valiosos primero).',
+      'Sugiere una acción concreta para cada uno (llamar, visitar, descuento).',
+      'Manda la lista al equipo comercial con responsable asignado.',
+    ],
+    output: 'clients'
+  },
+  { icon: 'grid', title: 'Análisis de tiempos muertos en logística', status: 'warn',
+    desc: 'Cada viernes analiza la actividad del depósito hora por hora y detecta franjas con baja utilización. Propone reubicaciones de personal.',
+    benefit: 'Optimiza el costo de personal sin reducir capacidad. Ahorro estimado: $180.000/mes en horas extra.',
+    cronHuman: 'Viernes · 17:00', lastRun: 'Vie 16/05 · 3 ventanas críticas', nextRun: 'Vie 23/05 · 17:00',
+    how: [
+      'Lee los registros de actividad del depósito (entradas, salidas, picking).',
+      'Calcula el % de capacidad utilizada para cada hora de cada día.',
+      'Identifica las franjas con utilización baja (< 40%).',
+      'Sugiere reubicar personal de las horas muertas a las saturadas.',
+    ],
+    output: 'heatmap'
+  },
+  { icon: 'upload-cloud', title: 'Sync diario con Power BI', status: 'active',
+    desc: 'Apenas se actualizan los datos del día, los manda a Power BI para que los tableros tengan la información fresca.',
+    benefit: 'Los gerentes ven números actualizados sin tener que abrir Excel ni esperar.',
+    cronHuman: 'Diario · 08:15', lastRun: 'Hoy 08:15 · OK · 2.481 filas', nextRun: 'Mañana 08:15',
+    how: [
+      'Lee el modelo de datos que dejó el refresh de la mañana.',
+      'Pide permiso a Microsoft con una cuenta automática.',
+      'Manda los datos a Power BI Service.',
+      'Confirma que llegaron bien antes de cerrar.',
+    ],
+    output: 'powerbi'
+  }
+];
+
+function renderAuto() {
+  const el = document.getElementById('autoGrid');
+  el.innerHTML = AUTOMATIONS.map((a, i) => `
+    <div class="auto-card">
+      <div class="auto-head">
+        <div class="auto-icon">${icon(a.icon)}</div>
+        <span class="auto-status ${a.status}">${a.status === 'active' ? 'Activa' : a.status === 'warn' ? 'Atención' : 'Pausada'}</span>
+      </div>
+      <div class="auto-title">${a.title}</div>
+      <div class="auto-desc">${a.desc}</div>
+      <div class="auto-benefit"><strong>Beneficio:</strong> ${a.benefit}</div>
+      <div class="auto-meta">
+        <div class="auto-meta-item"><span class="lbl">Cuándo corre</span><span class="val">${a.cronHuman}</span></div>
+        <div class="auto-meta-item"><span class="lbl">Última corrida</span><span class="val">${a.lastRun}</span></div>
+      </div>
+      <div class="auto-actions">
+        <button class="btn primary" onclick="probarAhora(${i})">${icon('play')} Probar ahora</button>
+        <button class="btn" onclick="showHow(${i})">${icon('help')} ¿Cómo funciona?</button>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('autoBadge').textContent = AUTOMATIONS.length;
+}
+
+/* ============ MODAL: ¿Cómo funciona? ============ */
+function showHow(i) {
+  const a = AUTOMATIONS[i];
+  document.getElementById('modalTitle').textContent = a.title;
+  document.getElementById('modalSub').textContent = `${a.cronHuman}`;
+  document.getElementById('modalBody').innerHTML = `
+    <div class="how-section">
+      <h5>Qué hace este proceso</h5>
+      <p style="font-size: 13px; line-height: 1.6; color: var(--text-dim);">${a.desc}</p>
+    </div>
+    <div class="how-section">
+      <h5>Paso a paso</h5>
+      <ul class="how-steps">
+        ${a.how.map((s, idx) => `<li><span class="step-bubble">${idx+1}</span><span>${s}</span></li>`).join('')}
+      </ul>
+    </div>
+    <div class="how-section">
+      <h5>Beneficio</h5>
+      <div class="auto-benefit"><strong>${a.benefit}</strong></div>
+    </div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+/* ============ PROBAR AHORA — Renderiza el output final que produce cada job ============ */
+let execChart = null;
+function probarAhora(i) {
+  const a = AUTOMATIONS[i];
+  document.getElementById('modalTitle').textContent = a.title;
+  document.getElementById('modalSub').textContent = 'Vista previa del resultado · así lo recibe el equipo';
+  let body = '';
+  if (a.output === 'notion') body = renderNotionOutput();
+  else if (a.output === 'email') body = renderEmailOutput();
+  else if (a.output === 'closure') body = renderClosureOutput();
+  else if (a.output === 'clients') body = renderClientsOutput();
+  else if (a.output === 'heatmap') body = renderHeatmapOutput();
+  else if (a.output === 'powerbi') body = renderPowerBIOutput();
+  document.getElementById('modalBody').innerHTML = body;
+  document.getElementById('modal').classList.add('open');
+  // Render Power BI charts si corresponde
+  if (a.output === 'powerbi') setTimeout(initPowerBICharts, 50);
+}
+/* ============ RENDERERS DE OUTPUTS ============ */
+function renderNotionOutput() {
+  return `
+    <div class="notion-mock">
+      <div class="notion-bar">${icon('layout')} Notion · Andina · Workspace del equipo</div>
+      <div class="notion-body">
+        <div class="notion-date">Martes 26 de Mayo de 2026 · 07:30</div>
+        <h3 class="notion-h">Agenda del día</h3>
+
+        <div class="notion-section">
+          <div class="notion-section-title">${icon('phone')} Llamadas prioritarias</div>
+          <div class="notion-task urgent"><span class="check"></span>Distribuidora Sur — renovación de contrato <span class="tag tag-red">Vence 30/05</span></div>
+          <div class="notion-task"><span class="check"></span>Patagonia Retail — recordar pago factura 2026-0418 ($420.000)</div>
+          <div class="notion-task"><span class="check"></span>Comercial Norte — enviar cotización solicitada el viernes</div>
+        </div>
+
+        <div class="notion-section">
+          <div class="notion-section-title">${icon('calendar')} Vencimientos del día</div>
+          <div class="notion-task urgent"><span class="check"></span>Pago a proveedor LOG-04 — $820.000 <span class="tag tag-red">Fecha límite hoy</span></div>
+          <div class="notion-task"><span class="check"></span>Renovar licencia Power BI Pro (5 usuarios)</div>
+        </div>
+
+        <div class="notion-section">
+          <div class="notion-section-title">${icon('video')} Reuniones agendadas</div>
+          <div class="notion-task"><span class="check"></span>10:00 · Revisión de pipeline comercial (Sala 2)</div>
+          <div class="notion-task"><span class="check"></span>15:00 · Logística — mejora de rutas zona norte</div>
+          <div class="notion-task"><span class="check"></span>17:30 · Cierre operativo con jefes de área</div>
+        </div>
+
+        <div class="notion-section">
+          <div class="notion-section-title">${icon('alert')} Alertas pendientes de revisar</div>
+          <div class="notion-task"><span class="check"></span>2 desvíos de presupuesto activos (Mayorista y Logística)</div>
+          <div class="notion-task"><span class="check"></span>4 pedidos pendientes de asignar a logística</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderEmailOutput() {
+  return `
+    <div class="email-mock">
+      <div class="email-bar">${icon('mail')} Gmail · Bandeja de entrada</div>
+      <div class="email-header">
+        <div class="erow"><span class="elbl">De</span><span>reportes@andina.com.ar</span></div>
+        <div class="erow"><span class="elbl">Para</span><span>ceo@andina, cfo@andina, comercial@andina, operaciones@andina</span></div>
+        <div class="erow"><span class="elbl">Asunto</span><span><strong>Reporte semanal · Semana 21 (19-25 May 2026)</strong></span></div>
+        <div class="erow"><span class="elbl">Enviado</span><span>Lunes 19/05 · 09:01</span></div>
+      </div>
+      <div class="email-body">
+        <p>Equipo, les comparto el cierre de la semana 21:</p>
+        <div class="email-kpis">
+          <div class="ek"><div class="ek-lbl">Facturación semana</div><div class="ek-val">$ 35.4 M</div><div class="ek-delta up">↑ +4.2% vs sem 20</div></div>
+          <div class="ek"><div class="ek-lbl">Margen bruto</div><div class="ek-val">28.1%</div><div class="ek-delta down">↓ -0.3 pp</div></div>
+          <div class="ek"><div class="ek-lbl">Pedidos</div><div class="ek-val">458</div><div class="ek-delta up">↑ +8.5%</div></div>
+          <div class="ek"><div class="ek-lbl">Cumplimiento ppto.</div><div class="ek-val">102%</div><div class="ek-delta up">↑ +2 pp</div></div>
+        </div>
+        <h4>Highlights de la semana</h4>
+        <ul class="email-list">
+          <li>E-commerce tuvo su mejor semana del año (+24% vs promedio mensual), apalancado por la campaña de Día de la Madre.</li>
+          <li>Distribuidora Sur volvió a comprar tras 35 días (cliente clave, $4.8 M recuperados).</li>
+          <li>Reducción de 2 días en plazo de cobro tras política de descuento por pronto pago.</li>
+        </ul>
+        <h4>Por revisar</h4>
+        <ul class="email-list">
+          <li>Costos logísticos creciendo +22% vs sem 19 por aumento de combustible. Evaluar traslado parcial a precios.</li>
+          <li>Cliente Almacenes Centrales sin compra hace 89 días. Programar visita comercial.</li>
+        </ul>
+        <p style="color: var(--text-dim); font-size: 12px; margin-top: 16px;">Saludos,<br>Equipo de Control de Gestión · Andina</p>
+      </div>
+      <div class="email-attach">
+        <div class="attach">${icon('paperclip')} reporte_semana_21.xlsx <span class="asize">412 KB</span></div>
+        <div class="attach">${icon('paperclip')} reporte_semana_21.pdf <span class="asize">1.2 MB</span></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderClosureOutput() {
+  return `
+    <div class="closure-mock">
+      <div class="closure-bar">${icon('file-text')} Cierre del día · enviado al CEO y publicado en Notion</div>
+      <div class="closure-body">
+        <h3 class="closure-h">Martes 26 de Mayo de 2026 · 19:00</h3>
+        <div class="closure-kpis">
+          <div class="ck"><div class="ck-lbl">Ventas del día</div><div class="ck-val">$ 1.42 M</div><div class="ck-sub up">+8.2% vs lunes</div></div>
+          <div class="ck"><div class="ck-lbl">Pedidos</div><div class="ck-val">67</div><div class="ck-sub up">+5 vs lunes</div></div>
+          <div class="ck"><div class="ck-lbl">Clientes únicos</div><div class="ck-val">38</div></div>
+          <div class="ck"><div class="ck-lbl">Ticket promedio</div><div class="ck-val">$ 21.190</div></div>
+        </div>
+
+        <h4 class="closure-sec">${icon('check')} Tareas completadas hoy</h4>
+        <ul class="closure-list">
+          <li><span class="ok"></span>Cotización a Comercial Norte enviada <span class="who">Diego</span></li>
+          <li><span class="ok"></span>Reposición de stock SKU-1124, SKU-2210, SKU-3301 cargada <span class="who">María</span></li>
+          <li><span class="ok"></span>Conciliación de cuenta corriente Distribuidora Sur <span class="who">Lucía</span></li>
+          <li><span class="ok"></span>Capacitación incorporación atención al cliente <span class="who">Federico</span></li>
+          <li><span class="ok"></span>Auditoría mensual de caja chica <span class="who">Lucía</span></li>
+        </ul>
+
+        <h4 class="closure-sec">${icon('alert')} Pendientes para mañana</h4>
+        <ul class="closure-list">
+          <li><span class="pend"></span>Llamado a Patagonia Retail por factura impaga <span class="who">Diego</span></li>
+          <li><span class="pend"></span>Visita a Cooperativa El Trébol <span class="who">Carlos</span></li>
+          <li><span class="pend"></span>Renovar póliza de seguro de flota (vence 15/06)</li>
+          <li><span class="pend"></span>Revisar contrato logística LOG-04 antes del 30/06</li>
+        </ul>
+
+        <h4 class="closure-sec">${icon('sparkles')} Highlights del día</h4>
+        <ul class="closure-list">
+          <li>Pico de ventas a las 11:30 (15 pedidos en 1 hora) coincidente con apertura mayorista.</li>
+          <li>Problema técnico en facturación entre 14:00 y 14:25 (resuelto por IT).</li>
+          <li>Tasa de conversión del e-commerce: 4.8% — mejor del trimestre.</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+function renderClientsOutput() {
+  const rows = [
+    { name: 'Distribuidora Sur', days: 35, last: '$ 4.8 M', annual: '$ 48.2 M', risk: 'crítico', riskCls: 'err', action: 'Llamar hoy', who: 'Carlos' },
+    { name: 'Mayorista del Valle', days: 42, last: '$ 3.2 M', annual: '$ 28.4 M', risk: 'alto', riskCls: 'warn', action: 'Visita comercial', who: 'Diego' },
+    { name: 'Comercial Norte', days: 58, last: '$ 2.1 M', annual: '$ 19.8 M', risk: 'alto', riskCls: 'warn', action: 'Mail + descuento', who: 'Diego' },
+    { name: 'Patagonia Retail', days: 64, last: '$ 1.8 M', annual: '$ 16.2 M', risk: 'medio', riskCls: 'warn', action: 'Llamar', who: 'Carlos' },
+    { name: 'Almacenes Centrales', days: 89, last: '$ 1.5 M', annual: '$ 12.1 M', risk: 'medio', riskCls: 'warn', action: 'Visita', who: 'Carlos' },
+    { name: 'Grupo Andes', days: 92, last: '$ 1.2 M', annual: '$ 9.8 M', risk: 'medio', riskCls: 'warn', action: 'Mail', who: 'Diego' },
+    { name: 'Distrigas SA', days: 110, last: '$ 0.98 M', annual: '$ 7.4 M', risk: 'bajo', riskCls: 'ok', action: 'Mail genérico', who: 'Diego' },
+  ];
+  return `
+    <div class="report-mock">
+      <div class="report-bar">${icon('users')} Excel · clientes_inactivos_sem21.xlsx · enviado al equipo comercial</div>
+      <div style="padding: 18px;">
+        <h3 style="font-size: 15px; margin-bottom: 4px;">Clientes sin compras en los últimos 30+ días</h3>
+        <p style="color: var(--text-dim); font-size: 12.5px; margin-bottom: 14px;">7 clientes detectados · facturación histórica recuperable: <strong style="color: var(--text);">$ 141.9 M</strong> · top 3 representan el 79% del riesgo</p>
+        <table class="data-table">
+          <thead><tr><th>Cliente</th><th class="num">Días sin comprar</th><th class="num">Último pedido</th><th class="num">Facturación anual</th><th>Riesgo</th><th>Acción</th><th>Asignado</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td><strong>${r.name}</strong></td>
+                <td class="num">${r.days} días</td>
+                <td class="num">${r.last}</td>
+                <td class="num">${r.annual}</td>
+                <td><span class="pill ${r.riskCls}">${r.risk}</span></td>
+                <td>${r.action}</td>
+                <td style="color: var(--text-dim);">${r.who}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderHeatmapOutput() {
+  const days = ['Lun','Mar','Mié','Jue','Vie'];
+  const hours = ['08','09','10','11','12','13','14','15','16','17','18'];
+  const matrix = [
+    [65, 88, 82, 78, 45, 30, 75, 88, 92, 80, 55],
+    [55, 70, 38, 32, 28, 25, 72, 85, 88, 70, 50],
+    [62, 84, 65, 60, 42, 30, 68, 90, 95, 78, 52],
+    [70, 92, 88, 80, 48, 32, 78, 92, 95, 82, 60],
+    [75, 95, 90, 85, 52, 28, 65, 80, 85, 70, 45]
+  ];
+  const cellColor = v => {
+    if (v < 35) return `background: rgba(239,68,68,${0.55 + (35-v)/100}); color: #fff;`;
+    if (v < 55) return `background: rgba(245,158,11,${0.45 + (55-v)/200}); color: #fff;`;
+    if (v < 75) return `background: rgba(20,184,166,${0.30 + v/300}); color: #fff;`;
+    return `background: rgba(16,185,129,${0.55 + v/300}); color: #fff;`;
+  };
+  return `
+    <div class="report-mock">
+      <div class="report-bar">${icon('grid')} Análisis semana 20 · enviado a jefe de logística + CFO</div>
+      <div style="padding: 18px;">
+        <h3 style="font-size: 15px; margin-bottom: 4px;">Utilización del depósito · semana 20</h3>
+        <p style="color: var(--text-dim); font-size: 12px; margin-bottom: 14px;">% de capacidad usada por hora. Rojo = ocioso. Verde = saturado.</p>
+        <div class="heatmap">
+          <div class="hm-row hm-header"><div class="hm-label"></div>${hours.map(h => `<div class="hm-cell hm-hcell">${h}h</div>`).join('')}</div>
+          ${days.map((d, di) => `
+            <div class="hm-row"><div class="hm-label">${d}</div>${matrix[di].map(v => `<div class="hm-cell" style="${cellColor(v)}">${v}</div>`).join('')}</div>
+          `).join('')}
+        </div>
+        <div class="hm-findings">
+          <h4>Hallazgos</h4>
+          <div class="hm-finding"><span class="pill err">Crítico</span> Martes 10-13h: utilización promedio del 31%. Hay 4 personas asignadas a una ventana donde alcanzaría con 2.</div>
+          <div class="hm-finding"><span class="pill warn">Atención</span> Todas las tardes 12-13h en 25-30%. Es la hora del almuerzo: considerar turnos rotativos.</div>
+          <div class="hm-finding"><span class="pill ok">Oportunidad</span> Reubicar 2 personas del Martes 10-13 al Miércoles 15-17 (95% saturación) ahorraría 1 hora extra por semana.</div>
+        </div>
+        <div class="hm-recommend">
+          <strong>Recomendación</strong>: aplicar nuevo cronograma de turnos a partir del lunes 02/06. <strong>Ahorro estimado: $ 180.000/mes</strong> en horas extra.
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPowerBIOutput() {
+  return `
+    <div class="powerbi-mock">
+      <div class="pb-bar"><span class="pb-logo">Power BI</span> Andina · Dashboard Ejecutivo · <span class="pb-status">Actualizado hoy 08:15</span></div>
+      <div class="pb-body">
+        <div class="pb-tiles">
+          <div class="pb-tile"><div class="pb-lbl">Facturación mes</div><div class="pb-val">$ 142 M</div><div class="pb-delta up">↑ +5.2%</div></div>
+          <div class="pb-tile"><div class="pb-lbl">Margen bruto</div><div class="pb-val">38.2%</div><div class="pb-delta down">↓ -1.4 pp</div></div>
+          <div class="pb-tile"><div class="pb-lbl">Pedidos</div><div class="pb-val">1.620</div><div class="pb-delta up">↑ +3.2%</div></div>
+          <div class="pb-tile"><div class="pb-lbl">Clientes activos</div><div class="pb-val">184</div><div class="pb-delta up">↑ +3.4%</div></div>
+        </div>
+        <div class="pb-charts">
+          <div class="pb-chart"><div class="pb-chart-title">Facturación · últimos 6 meses</div><div style="height: 160px;"><canvas id="pbChart1"></canvas></div></div>
+          <div class="pb-chart"><div class="pb-chart-title">Por unidad de negocio</div><div style="height: 160px;"><canvas id="pbChart2"></canvas></div></div>
+        </div>
+        <div class="pb-foot">2.481 filas sincronizadas · próximo refresh: mañana 08:15 · dataset Andina_Q2_2026</div>
+      </div>
+    </div>
+  `;
+}
+
+function initPowerBICharts() {
+  if (execChart) { execChart.destroy(); execChart = null; }
+  const last6 = DATASET.slice(-6);
+  const c1 = document.getElementById('pbChart1');
+  if (c1) new Chart(c1, {
+    type: 'line',
+    data: { labels: last6.map(m => m.label), datasets: [{ data: last6.map(m => m.totalRevenue), borderColor: '#F2C811', backgroundColor: 'rgba(242,200,17,0.15)', tension: 0.35, fill: true, borderWidth: 2.5, pointRadius: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+  const c2 = document.getElementById('pbChart2');
+  if (c2) {
+    const last = DATASET[DATASET.length-1];
+    new Chart(c2, {
+      type: 'doughnut',
+      data: { labels: UNITS.map(u => UNIT_LABELS[u]), datasets: [{ data: UNITS.map(u => last.units[u].revenue), backgroundColor: ['#14b8a6','#f97316','#3b82f6'], borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, cutout: '55%' }
+    });
+  }
+}
+
+/* ============ DRILL-DOWN ============ */
+function openClientDetail(c) {
+  document.getElementById('modalTitle').textContent = c.name;
+  document.getElementById('modalSub').textContent = `Facturación acumulada del período: ${fmtM(c.value)}`;
+  const rng = seededRandom(c.name.length * 7);
+  const rows = DATASET.slice(-Math.min(4, state.period+1)).map((m, i) => {
+    const v = (c.value / Math.max(state.period,1)) * (0.7 + rng()*0.6);
+    const mg = 28 + rng()*16;
+    return `<tr><td>${m.label}</td><td class="num">${fmtM(v)}</td><td class="num">${fmt1(mg)}%</td><td><span class="pill ${mg>32?'ok':'warn'}">${mg>32?'OK':'A revisar'}</span></td></tr>`;
+  }).join('');
+  document.getElementById('modalBody').innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Mes</th><th class="num">Facturación</th><th class="num">Margen</th><th>Estado</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p style="margin-top: 14px; font-size: 12px; color: var(--text-dim); display: flex; align-items: center; gap: 6px;">${icon('pin')} En producción este drill-down se conecta al modelo de Power BI o al datawarehouse.</p>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+/* ============ IA ============ */
+function buildAnalisis() {
+  const last = DATASET[23], prev = DATASET[22], antePrev = DATASET[21];
+  const cumpl = (last.totalRevenue/last.totalBudget - 1)*100;
+  const margenL = (last.totalRevenue - last.totalCost)/last.totalRevenue*100;
+  const margenP = (prev.totalRevenue - prev.totalCost)/prev.totalRevenue*100;
+  const onlineGrowth = (prev.units.online.revenue/antePrev.units.online.revenue - 1)*100;
+  const logiMay = last.units.retail.costs.logistica + last.units.mayorista.costs.logistica + last.units.online.costs.logistica;
+  const logiAbr = prev.units.retail.costs.logistica + prev.units.mayorista.costs.logistica + prev.units.online.costs.logistica;
+  const logiVar = (logiMay/logiAbr - 1)*100;
+  return {
+    ejecutivo: `<span class="label">// Análisis ejecutivo · Mayo 2026</span>
+
+Cómo terminó el mes:
+• Vendimos ${fmtM(last.totalRevenue)} (${fmtPct((last.totalRevenue/prev.totalRevenue-1)*100)} vs. abril).
+• ${cumpl >= 0 ? 'Pasamos' : 'Quedamos debajo de'} el presupuesto por ${fmtPct(Math.abs(cumpl))}.
+• Margen bruto: ${fmt1(margenL)}% (vs. ${fmt1(margenP)}% en abril → variación de ${fmtPP(margenL-margenP)}).
+
+La historia del mes:
+Mayo fue un mes de transición. La actividad comercial estuvo en línea con lo esperado, pero el aumento de combustible (+22%) golpeó fuerte el costo logístico (${fmtPct(logiVar)} vs. abril). Esto se comió margen sin que pudiéramos trasladarlo a precios todavía.
+
+El driver del trimestre fue E-commerce: en abril creció ${fmtPct(onlineGrowth)} gracias a la campaña de Día de la Madre. Mayo no repitió ese pico, pero la unidad ya pesa ~9% del mix y crece sostenidamente.
+
+<span class="label">// Acciones inmediatas</span>
+1. Trasladar 4% del aumento de logística al canal mayorista (recompone ~0.8 pp de margen).
+2. Mantener la inversión en SEM del canal online — el ROI de abril fue 3.2x.
+3. Revisar contrato con proveedor LOG-04 antes del 30/06.`,
+
+    costos: `<span class="label">// Costos en contexto macro · Mar-May 2026</span>
+
+Inflación del trimestre (estimada): ~12% acumulado (4% mensual). Cuando un costo crece menos que eso, en términos reales bajó.
+
+Lectura por categoría (var. nominal · contexto):
+• <strong>Logística</strong>: ${fmtPct(logiVar)} vs. abril. Real. El aumento de combustible de mayo fue ~22%. <strong>Subió en términos reales</strong> — hay que actuar.
+• <strong>Insumos</strong>: variación ~3-4% mensual. <strong>En línea con inflación</strong>, buen trabajo del área de compras.
+• <strong>Personal</strong>: ~4-5% mensual. Alineado con paritarias del sector. Esperado.
+• <strong>Marketing</strong>: pico en abril (campaña E-commerce). Mayo volvió a niveles base. Inversión justificada por el +${fmt1(onlineGrowth)}% de revenue online.
+
+<span class="label">// Riesgos macro a mirar</span>
+• Próximo aumento de combustible esperado en julio (acuerdo sectorial).
+• Tipo de cambio: los insumos importados representan ~30% del rubro insumos. Devaluación del 10% pegaría -1.2 pp de margen consolidado.
+• Tarifas (luz/gas): expectativa de ajuste en Q3.
+
+<span class="label">// Recomendación</span>
+Armar un escenario base + escenario stress que contemple +20% logística y +10% insumos importados. Si el margen bruto consolidado bajara de 25%, activar revisión de precios automática.`,
+
+    riesgos: `<span class="label">// Riesgos detectados</span>
+
+<strong>1. Concentración de clientes</strong>
+• Top 1 (Distribuidora Sur): 23% de la facturación.
+• Top 3: 49% de la facturación.
+• Benchmark sectorial: 35% para top 3. <strong>Estamos 14 pp arriba.</strong>
+→ Si Distribuidora Sur deja de comprar 1 mes, perdemos $33 M.
+
+<strong>2. Dependencia de proveedores</strong>
+• LOG-04 maneja el 64% del transporte. Contrato vence 30/06.
+• 3 SKUs con un solo proveedor sin alternativa (representan 18% del margen).
+
+<strong>3. Estacionalidad sin compensación</strong>
+• Enero cae 22% vs. promedio. No tenemos plan B (no hay producto/servicio contracíclico).
+• Julio: -6%. Mismo patrón.
+
+<strong>4. Dependencia del canal mayorista</strong>
+• Mayorista pesa 38% pero tiene el margen más bajo (22%).
+• Si baja 10%, perdemos $5.5 M de margen consolidado.
+
+<span class="label">// Prioridades</span>
+A. Captación clientes 11-20 del ranking (próximos 90 días).
+B. Renegociar LOG-04 + identificar 2 transportistas alternativos.
+C. Plan de promociones B2B para enero/julio.
+D. Escalar E-commerce (margen 41%) para compensar dependencia mayorista.`,
+
+    plan: `<span class="label">// Plan de mejora · 6 acciones priorizadas</span>
+
+<strong>1. Diversificar cartera de clientes</strong>  ·  Prioridad: ALTA
+Problema: top 3 clientes concentran 49% del negocio.
+Acción: programa comercial dirigido a clientes 11-30 del ranking (visitas mensuales + descuento por volumen creciente).
+Impacto estimado: bajar concentración de top 3 al 38% en 12 meses.
+
+<strong>2. Trasladar suba de logística al canal mayorista</strong>  ·  Prioridad: ALTA
+Problema: aumento de combustible (+22%) comió 0.9 pp de margen.
+Acción: aumento de 4% en lista mayorista a partir del 01/07.
+Impacto estimado: recompone ~0.8 pp de margen consolidado (~$1.1 M/mes).
+
+<strong>3. Reubicar personal logístico en horas valle</strong>  ·  Prioridad: MEDIA
+Problema: el depósito está al 30% de capacidad los martes 10-13h.
+Acción: rotar 2 personas a turno tarde miércoles (95% saturación).
+Impacto estimado: ahorro de $180.000/mes en horas extra.
+
+<strong>4. Escalar E-commerce</strong>  ·  Prioridad: MEDIA
+Problema: unidad con mejor margen (41%) pesa solo 9% del mix.
+Acción: subir presupuesto SEM 30% + lanzar 2 campañas más estilo Día de la Madre.
+Impacto estimado: llevar el peso de online al 14% en 6 meses ($+2.8 M de margen incremental).
+
+<strong>5. Reactivar clientes inactivos</strong>  ·  Prioridad: MEDIA
+Problema: 7 clientes históricos sin comprar hace 30+ días (recuperables: $141 M anuales).
+Acción: protocolo de seguimiento semanal (job ya automatizado) + descuentos personalizados a top 3 inactivos.
+Impacto estimado: recuperar 3 clientes/mes promedio.
+
+<strong>6. Plan B para enero/julio</strong>  ·  Prioridad: BAJA
+Problema: caída estacional sin estrategia de compensación.
+Acción: armar oferta B2B de pre-temporada con plazos de pago extendidos.
+Impacto estimado: amortiguar 50% de la caída estacional.
+
+<span class="label">// Total impacto combinado · 12 meses</span>
+~$48 M de margen adicional · 11 pp de menor concentración · 2.5 pp de margen estructural recuperado.`
+  };
+}
+const IA_RESPONSES = buildAnalisis();
+
+function typeIA(text) {
+  const out = document.getElementById('iaOutput');
+  out.innerHTML = `<div class="ia-thinking"><div class="dot"></div><div class="dot"></div><div class="dot"></div> Pensando...</div>`;
+  setTimeout(() => {
+    out.innerHTML = ''; let i = 0;
+    function step() {
+      if (i >= text.length) return;
+      if (text[i] === '<') { const end = text.indexOf('>', i); out.innerHTML += text.slice(i, end+1); i = end+1; }
+      else { out.innerHTML += text[i]; i++; }
+      setTimeout(step, 7);
+    }
+    step();
+  }, 900);
+}
+
+/* ============ MODAL ============ */
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  if (execChart) { execChart.destroy(); execChart = null; }
+}
+
+/* ============ NAVIGATION ============ */
+function showModule(name) {
+  document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('m-' + name).classList.add('active');
+  document.querySelector(`.nav-item[data-mod="${name}"]`).classList.add('active');
+  rerenderActive();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function rerenderActive() {
+  const active = document.querySelector('.nav-item.active').dataset.mod;
+  if (active === 'resumen') { renderKPIs(); renderResumen(); }
+  if (active === 'ventas') renderVentas();
+  if (active === 'costos') renderCostos();
+}
+
+/* ============ PERIOD CONTEXT ============ */
+function updatePeriodContext() {
+  const { current } = getPeriodSlices();
+  document.getElementById('periodContext').textContent = 'Mostrando: ' + current.map(m => m.labelFull).join(' · ');
+}
+
+/* ============ THEME ============ */
+const themeBtn = document.getElementById('themeToggle');
+themeBtn.innerHTML = icon('moon', 'icon icon-lg');
+themeBtn.addEventListener('click', () => {
+  const cur = document.body.dataset.theme === 'light' ? 'dark' : 'light';
+  document.body.dataset.theme = cur;
+  themeBtn.innerHTML = icon(cur === 'light' ? 'sun' : 'moon', 'icon icon-lg');
+  rerenderActive();
+});
+
+/* ============ HIDRATAR ICONOS ============ */
+function hydrateIcons() {
+  document.querySelectorAll('[data-icon]').forEach(el => {
+    const name = el.dataset.icon;
+    if (!ICONS[name] || el.querySelector('svg')) return;
+    if (el.classList.contains('nav-item')) el.insertAdjacentHTML('afterbegin', icon(name));
+    else el.innerHTML = icon(name, el.classList.contains('explainer-icon') ? 'icon icon-lg' : 'icon') + el.innerHTML;
+  });
+}
+
+/* ============ EVENTOS ============ */
+document.querySelectorAll('.nav-item').forEach(n => n.addEventListener('click', () => showModule(n.dataset.mod)));
+document.querySelectorAll('#periodToggle button').forEach(b => b.addEventListener('click', () => {
+  state.period = parseInt(b.dataset.period);
+  document.querySelectorAll('#periodToggle button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  updatePeriodContext();
+  rerenderActive();
+}));
+document.querySelectorAll('.filter-select').forEach(sel => sel.addEventListener('change', e => {
+  if (e.target.dataset.filter === 'unit') state.unit = e.target.value;
+  document.querySelectorAll('.filter-select[data-filter="unit"]').forEach(s => s.value = state.unit);
+  rerenderActive();
+}));
+document.querySelectorAll('.analisis-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.analisis-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  typeIA(IA_RESPONSES[b.dataset.a]);
+}));
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+let mins = 2;
+setInterval(() => { mins = (mins % 9) + 1; document.getElementById('updateChip').textContent = 'Actualizado hace ' + mins + ' min'; }, 4000);
+
+/* ============ INIT ============ */
+hydrateIcons();
+updatePeriodContext();
+renderKPIs();
+renderResumen();
+renderETL();
+renderAuto();
+</script>
+</body>
+</html>
